@@ -1,0 +1,21 @@
+# Rien de personnel ni de fabriqué
+.venv/
+__pycache__/
+.DS_Store
+dist/
+app_data/
+*.db
+*.mobileconfig
+*.app/
+projet_snapshot.md
+static/img/icon.iconset/
+static/img/app.icns
+static/img/logo.jpg
+mac/app.icns
+# Fichiers de rangement du Mac, sans rapport avec l'app
+annuler-rangement.sh
+restaurer-corbeille.sh
+apercus-pdf/
+dock-*.plist
+doublons*
+ranger.py
