@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chrono & Audio • Kairos</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+            background: #0f1217;
+            color: #f0f3f6;
+            height: 100vh;
+            width: 100vw;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 10px 12px;
+            -webkit-app-region: drag;
+        }
+
+        /* En-tête Widget */
+        .widget-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 11px;
+            color: #8da0f7;
+            font-weight: 600;
+        }
+        .brand-badge {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .status-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #30d158;
+            display: inline-block;
+        }
+        .status-dot.paused { background: #ff9f0a; }
+
+        .session-info {
+            font-size: 11.5px;
+            font-weight: 600;
+            color: #e6edf3;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            margin: 2px 0;
+        }
+
+        /* Minuteur Pomodoro */
+        .timer-section {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin: 2px 0;
+            -webkit-app-region: no-drag;
+        }
+        .timer-display {
+            font-family: -apple-system, BlinkMacSystemFont, "SF Mono", monospace;
+            font-size: 32px;
+            font-weight: 800;
+            letter-spacing: 0.5px;
+            color: #ffffff;
+            line-height: 1;
+        }
+        .timer-btns {
+            display: flex;
+            gap: 6px;
+        }
+        .btn-ctrl {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            color: #ffffff;
+            padding: 5px 10px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+        .btn-ctrl:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+        .btn-toggle {
+            background: #0a84ff;
+            border-color: #0a84ff;
+            font-size: 11.5px;
+        }
+        .btn-toggle:hover { background: #0071e3; }
+        .btn-toggle.running { background: #ff453a; border-color: #ff453a; }
+
+        .progress-wrapper {
+            width: 100%;
+            background: rgba(255, 255, 255, 0.1);
+            height: 3px;
+            border-radius: 2px;
+            overflow: hidden;
+            margin: 4px 0 8px;
+        }
+        .progress-bar {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #0a84ff, #30d158);
+            transition: width 0.3s ease;
+        }
+
+        /* Section Lecteur Spotify Intégré */
+        .audio-section {
+            background: rgba(22, 27, 34, 0.85);
+            border: 1px solid rgba(56, 139, 253, 0.2);
+            border-radius: 8px;
+            padding: 8px 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            -webkit-app-region: no-drag;
+        }
+        .audio-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .audio-track-title {
+            font-size: 11px;
+            font-weight: 700;
+            color: #f0f6fc;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 180px;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .disc-icon {
+            display: inline-block;
+            font-size: 13px;
+        }
+        .disc-icon.spinning {
+            animation: spin 3s linear infinite;
+        }
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        /* Scrubber audio */
+        .audio-scrubber-row {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .audio-time-label {
+            font-size: 9.5px;
+            font-family: ui-monospace, monospace;
+            color: #8b949e;
+            min-width: 26px;
+        }
+        .audio-slider {
+            flex: 1;
+            -webkit-appearance: none;
+            height: 4px;
+            border-radius: 2px;
+            background: linear-gradient(to right, #1db954 0%, #1db954 var(--audio-progress, 0%), rgba(255, 255, 255, 0.2) var(--audio-progress, 0%), rgba(255, 255, 255, 0.2) 100%);
+            outline: none;
+            cursor: pointer;
+        }
+        .audio-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #ffffff;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.5);
+            cursor: pointer;
+        }
+
+        /* Contrôles Audio */
+        .audio-controls-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .audio-btns-group {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .btn-audio-icon {
+            background: transparent;
+            border: none;
+            color: #c9d1d9;
+            font-size: 12px;
+            cursor: pointer;
+            padding: 2px 4px;
+            border-radius: 4px;
+            transition: all 0.1s;
+        }
+        .btn-audio-icon:hover { color: #fff; transform: scale(1.1); }
+        .btn-audio-play {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: #1db954;
+            color: #000;
+            border: none;
+            font-size: 12px;
+            font-weight: 900;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+        .btn-audio-play:hover { background: #1ed760; transform: scale(1.08); }
+
+        .speed-pills-box {
+            display: flex;
+            align-items: center;
+            gap: 3px;
+        }
+        .pill-spd {
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: #8b949e;
+            font-size: 9.5px;
+            font-weight: 600;
+            border-radius: 8px;
+            padding: 2px 5px;
+            cursor: pointer;
+        }
+        .pill-spd.active {
+            background: #388bfd;
+            border-color: #58a6ff;
+            color: #ffffff;
+        }
+    </style>
+    <script src="/static/js/icons.js"></script>
+    <style>.pro-ico { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; vertical-align: middle; } .disc-icon { display: none; }</style>
+</head>
+<body>
+    <!-- 1. En-tête Widget -->
+    <div class="widget-top">
+        <div class="brand-badge">
+            <span class="status-dot paused" id="status-dot"></span>
+            <span>Kairos</span>
+        </div>
+        <span id="step-badge" style="color: #9da7b3; font-size: 10px;">Pomodoro 25m</span>
+    </div>
+
+    <!-- 2. Titre de Séance Active -->
+    <div class="session-info" id="session-title">Aucune séance active</div>
+
+    <!-- 3. Minuteur & Contrôles -->
+    <div class="timer-section">
+        <div class="timer-display" id="timer-clock">25:00</div>
+        <div class="timer-btns">
+            <button id="btn-timer-reset" class="btn-ctrl" title="Réinitialiser (25m)">25m</button>
+            <button id="btn-widget-toggle" class="btn-ctrl btn-toggle">Démarrer</button>
+        </div>
+    </div>
+
+    <div class="progress-wrapper">
+        <div class="progress-bar" id="study-progress"></div>
+    </div>
+
+    <!-- 4. Lecteur Audio Spotify Intégré -->
+    <div class="audio-section">
+        <div class="audio-header">
+            <div class="audio-track-title">
+                <span class="disc-icon" id="disc-icon"></span>
+                <span id="audio-track-title">Chargement musiques...</span>
+            </div>
+            <div class="speed-pills-box">
+                <button type="button" class="pill-spd active" data-spd="1.0">1.0x</button>
+                <button type="button" class="pill-spd" data-spd="1.5">1.5x</button>
+                <button type="button" class="pill-spd" data-spd="2.0">2.0x</button>
+            </div>
+        </div>
+
+        <div class="audio-scrubber-row">
+            <span class="audio-time-label" id="audio-cur-time">0:00</span>
+            <input type="range" class="audio-slider" id="audio-progress-bar" min="0" max="100" value="0" step="0.1">
+            <span class="audio-time-label" id="audio-tot-time">0:00</span>
+        </div>
+
+        <div class="audio-controls-row">
+            <div class="audio-btns-group">
+                <button type="button" id="btn-audio-prev" class="btn-audio-icon" title="Précédent"><svg class="pro-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6v12l-9-6zM6 6v12"/></svg></button>
+                <button type="button" id="btn-audio-bwd10" class="btn-audio-icon" title="-10s" style="font-size:10px;">-10s</button>
+                <button type="button" id="btn-audio-play" class="btn-audio-play" title="Play / Pause"><svg class="pro-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.500v13l10.500-6.500z" fill="currentColor"/></svg></button>
+                <button type="button" id="btn-audio-fwd10" class="btn-audio-icon" title="+10s" style="font-size:10px;">+10s</button>
+                <button type="button" id="btn-audio-next" class="btn-audio-icon" title="Suivant"><svg class="pro-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6v12l9-6zM18 6v12"/></svg></button>
+            </div>
+            <div style="display:flex; align-items:center; gap:4px;">
+                <span style="font-size:10px; color:#8b949e;"></span>
+                <input type="range" id="audio-vol" min="0" max="100" value="60" style="width:50px; height:3px; cursor:pointer;">
+            </div>
+        </div>
+    </div>
+
+    <audio id="widget-html-audio" preload="auto"></audio>
+
+    <script>
+        // --- 1. Gestion Pomodoro ---
+        let isRunning = false;
+        let secondsLeft = 25 * 60;
+        const totalStepSecs = 25 * 60;
+
+        function updateTimerUI() {
+            const m = Math.floor(secondsLeft / 60);
+            const s = secondsLeft % 60;
+            document.getElementById("timer-clock").textContent = 
+                `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+
+            const pct = Math.min(100, ((totalStepSecs - secondsLeft) / totalStepSecs) * 100);
+            document.getElementById("study-progress").style.width = `${pct}%`;
+
+            const btn = document.getElementById("btn-widget-toggle");
+            const dot = document.getElementById("status-dot");
+            if (isRunning) {
+                btn.textContent = "Pause";
+                btn.classList.add("running");
+                dot.classList.remove("paused");
+            } else {
+                btn.textContent = "Démarrer";
+                btn.classList.remove("running");
+                dot.classList.add("paused");
+            }
+        }
+
+        async function pollState() {
+            try {
+                const res = await fetch("/api/session/active");
+                const data = await res.json();
+                if (data.success && data.active_session) {
+                    const s = data.active_session;
+                    document.getElementById("session-title").textContent = `[${s.j_label}] ${s.subject} - ${s.title}`;
+                }
+            } catch (e) {}
+        }
+
+        document.getElementById("btn-widget-toggle").addEventListener("click", () => {
+            isRunning = !isRunning;
+            updateTimerUI();
+        });
+
+        document.getElementById("btn-timer-reset").addEventListener("click", () => {
+            secondsLeft = 25 * 60;
+            isRunning = false;
+            updateTimerUI();
+        });
+
+        setInterval(() => {
+            if (isRunning) {
+                if (secondsLeft > 0) {
+                    secondsLeft--;
+                } else {
+                    isRunning = false;
+                    alert("Session Pomodoro de 25 min accomplie !");
+                }
+                updateTimerUI();
+            }
+        }, 1000);
+
+        setInterval(pollState, 3000);
+        pollState();
+        updateTimerUI();
+
+        // --- 2. Lecteur Audio Spotify Intégré ---
+        const audioEl = document.getElementById("widget-html-audio");
+        let customTracks = [];
+        let currentTrackIdx = 0;
+        let isAudioPlaying = false;
+        let currentSpeed = 1.0;
+        let isSeeking = false;
+
+        function formatTime(sec) {
+            if (isNaN(sec) || sec < 0 || !isFinite(sec)) return "0:00";
+            const m = Math.floor(sec / 60);
+            const s = Math.floor(sec % 60);
+            return `${m}:${String(s).padStart(2, "0")}`;
+        }
+
+        async function loadTracks() {
+            try {
+                const res = await fetch("/api/ambient/custom_tracks");
+                const data = await res.json();
+                if (data.success && data.tracks && data.tracks.length > 0) {
+                    customTracks = data.tracks;
+                    setTrack(0, false);
+                } else {
+                    document.getElementById("audio-track-title").textContent = "Aucune musique trouvée";
+                }
+            } catch (e) {
+                document.getElementById("audio-track-title").textContent = "Erreur audio";
+            }
+        }
+
+        function setTrack(idx, autoplay = true) {
+            if (idx < 0 || idx >= customTracks.length) return;
+            currentTrackIdx = idx;
+            const t = customTracks[idx];
+            document.getElementById("audio-track-title").textContent = t.title;
+            audioEl.src = `/media/user_audio/${t.filename}`;
+            audioEl.playbackRate = currentSpeed;
+            if (autoplay) {
+                audioEl.play().catch(() => {});
+                isAudioPlaying = true;
+            }
+            updateAudioUI();
+        }
+
+        function updateAudioUI() {
+            const playBtn = document.getElementById("btn-audio-play");
+            const disc = document.getElementById("disc-icon");
+            if (isAudioPlaying) {
+                playBtn.innerHTML = AppIcons.pause;
+                disc.classList.add("spinning");
+            } else {
+                playBtn.innerHTML = AppIcons.play;
+                disc.classList.remove("spinning");
+            }
+        }
+
+        audioEl.addEventListener("timeupdate", () => {
+            const cur = audioEl.currentTime || 0;
+            const dur = audioEl.duration || 0;
+            document.getElementById("audio-cur-time").textContent = formatTime(cur);
+            if (!isSeeking && dur > 0) {
+                const pct = (cur / dur) * 100;
+                const bar = document.getElementById("audio-progress-bar");
+                bar.value = pct;
+                bar.style.setProperty("--audio-progress", `${pct}%`);
+            }
+        });
+
+        audioEl.addEventListener("loadedmetadata", () => {
+            document.getElementById("audio-tot-time").textContent = formatTime(audioEl.duration || 0);
+        });
+
+        audioEl.addEventListener("play", () => {
+            isAudioPlaying = true;
+            updateAudioUI();
+        });
+
+        audioEl.addEventListener("pause", () => {
+            isAudioPlaying = false;
+            updateAudioUI();
+        });
+
+        audioEl.addEventListener("ended", () => {
+            currentTrackIdx = (currentTrackIdx + 1) % customTracks.length;
+            setTrack(currentTrackIdx, true);
+        });
+
+        document.getElementById("btn-audio-play").addEventListener("click", () => {
+            if (customTracks.length === 0) return;
+            if (isAudioPlaying) {
+                audioEl.pause();
+            } else {
+                audioEl.playbackRate = currentSpeed;
+                audioEl.play().catch(() => {});
+            }
+        });
+
+        document.getElementById("btn-audio-next").addEventListener("click", () => {
+            if (customTracks.length === 0) return;
+            currentTrackIdx = (currentTrackIdx + 1) % customTracks.length;
+            setTrack(currentTrackIdx, true);
+        });
+
+        document.getElementById("btn-audio-prev").addEventListener("click", () => {
+            if (customTracks.length === 0) return;
+            currentTrackIdx = (currentTrackIdx - 1 + customTracks.length) % customTracks.length;
+            setTrack(currentTrackIdx, true);
+        });
+
+        document.getElementById("btn-audio-bwd10").addEventListener("click", () => {
+            audioEl.currentTime = Math.max(0, audioEl.currentTime - 10);
+        });
+
+        document.getElementById("btn-audio-fwd10").addEventListener("click", () => {
+            audioEl.currentTime = Math.min(audioEl.duration || 0, audioEl.currentTime + 10);
+        });
+
+        const progressBar = document.getElementById("audio-progress-bar");
+        progressBar.addEventListener("input", (e) => {
+            isSeeking = true;
+            const pct = parseFloat(e.target.value);
+            progressBar.style.setProperty("--audio-progress", `${pct}%`);
+            if (audioEl.duration) {
+                document.getElementById("audio-cur-time").textContent = formatTime((pct / 100) * audioEl.duration);
+            }
+        });
+        progressBar.addEventListener("change", (e) => {
+            if (audioEl.duration) {
+                audioEl.currentTime = (parseFloat(e.target.value) / 100) * audioEl.duration;
+            }
+            setTimeout(() => { isSeeking = false; }, 50);
+        });
+
+        document.querySelectorAll(".pill-spd").forEach(btn => {
+            btn.addEventListener("click", (e) => {
+                document.querySelectorAll(".pill-spd").forEach(b => b.classList.remove("active"));
+                e.currentTarget.classList.add("active");
+                currentSpeed = parseFloat(e.currentTarget.getAttribute("data-spd"));
+                audioEl.playbackRate = currentSpeed;
+            });
+        });
+
+        document.getElementById("audio-vol").addEventListener("input", (e) => {
+            audioEl.volume = parseInt(e.target.value, 10) / 100;
+        });
+
+        loadTracks();
+    </script>
+</body>
+</html>
